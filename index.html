@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digit Cancellation Task</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1f2535;
+    --border: #2a3048;
+    --accent: #4fd1c5;
+    --accent2: #f6ad55;
+    --danger: #fc8181;
+    --success: #68d391;
+    --text: #e2e8f0;
+    --text-dim: #718096;
+    --target-bg: #2d3748;
+    --hit-bg: #22543d;
+    --hit-color: #9ae6b4;
+    --miss-bg: #742a2a;
+    --fa-bg: #744210;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .screen { display: none; width: 100%; max-width: 900px; padding: 32px 24px; }
+  .screen.active { display: block; }
+
+  /* ── SETUP SCREEN ── */
+  .setup-header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .setup-header .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .setup-header h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 600;
+    letter-spacing: -1px;
+    line-height: 1.1;
+  }
+  .setup-header p {
+    margin-top: 14px;
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.7;
+    max-width: 520px;
+    margin-inline: auto;
+  }
+
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 600px) { .config-grid { grid-template-columns: 1fr; } }
+
+  .config-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .config-card.full { grid-column: 1 / -1; }
+
+  .config-card label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .config-card input[type="number"],
+  .config-card input[type="text"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .config-card input:focus { border-color: var(--accent); }
+
+  .digit-selector {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .digit-btn {
+    width: 42px; height: 42px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .digit-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .digit-btn.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  .target-count-hint {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* option button group (font size, colour mode) */
+  .option-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .option-btn {
+    flex: 1;
+    min-width: 80px;
+    padding: 10px 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    line-height: 1.3;
+  }
+  .option-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .option-btn.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+  .option-btn .opt-icon { font-size: 18px; display: block; margin-bottom: 3px; }
+  .option-btn .opt-label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+
+  /* slider row */
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+  .slider-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--accent);
+    min-width: 48px;
+    text-align: right;
+  }
+
+  /* ── READY SCREEN ── */
+  .ready-screen-inner {
+    text-align: center;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 48px 24px;
+  }
+  .ready-screen-inner .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .ready-screen-inner h2 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: clamp(22px, 4vw, 34px);
+    font-weight: 600;
+    margin-bottom: 32px;
+    line-height: 1.2;
+  }
+  .target-showcase {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  .target-showcase-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 120px;
+  }
+  .target-showcase-digit {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 72px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    animation: pulse-badge 2s infinite;
+  }
+  .target-showcase-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .ready-instructions {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    padding: 18px 22px;
+    text-align: left;
+    margin-bottom: 32px;
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.8;
+  }
+  .ready-instructions strong { color: var(--text); font-weight: 500; }
+
+  /* ghost-cancel: transient flash when cancellation is hidden */
+  .digit-cell.ghost-cancel {
+    background: var(--hit-bg);
+    color: var(--hit-color);
+    text-decoration: line-through;
+    text-decoration-color: var(--hit-color);
+    transform: scale(0.95);
+  }
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  .instructions-box h3 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .instructions-box ol {
+    padding-left: 20px;
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.9;
+  }
+  .instructions-box ol li span { color: var(--text); }
+
+  .btn-primary {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ── TASK SCREEN ── */
+  .task-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .task-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .btn-exit {
+    padding: 7px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-exit:hover { border-color: var(--danger); color: var(--danger); }
+
+  .btn-done {
+    padding: 7px 14px;
+    background: var(--success);
+    border: 1px solid var(--success);
+    border-radius: 6px;
+    color: var(--bg);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .btn-done:hover { opacity: 0.85; }
+
+  .targets-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .targets-display .tl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .target-badge {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    color: var(--bg);
+    border-radius: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    animation: pulse-badge 2s infinite;
+  }
+  @keyframes pulse-badge {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(79,209,197,0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(79,209,197,0); }
+  }
+
+  .timer-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .timer-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  #timer-display {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 32px;
+    font-weight: 600;
+    color: var(--accent);
+    transition: color 0.3s;
+  }
+  #timer-display.warning { color: var(--accent2); }
+  #timer-display.danger { color: var(--danger); animation: blink 0.5s infinite; }
+  @keyframes blink { 50% { opacity: 0.4; } }
+
+  .progress-bar-wrap {
+    width: 100%;
+    height: 3px;
+    background: var(--surface2);
+    border-radius: 2px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    background: var(--accent);
+    transition: width 1s linear, background-color 0.5s;
+    border-radius: 2px;
+  }
+
+  #digit-grid {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    user-select: none;
+  }
+
+  .digit-cell {
+    width: 38px; height: 38px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--text);
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s, transform 0.1s;
+    border: 1px solid transparent;
+  }
+  /* font-size variants */
+  #digit-grid.font-small .digit-cell,
+  #review-grid.font-small .digit-cell { font-size: 13px; width: 30px; height: 30px; }
+  #digit-grid.font-large .digit-cell,
+  #review-grid.font-large .digit-cell { font-size: 26px; width: 50px; height: 50px; }
+  .digit-cell:hover { background: var(--surface2); border-color: var(--border); }
+  .digit-cell.cancelled {
+    background: var(--hit-bg);
+    color: var(--hit-color);
+    text-decoration: line-through;
+    text-decoration-color: var(--hit-color);
+    cursor: default;
+    transform: scale(0.95);
+    border-color: transparent;
+  }
+  .digit-cell.cancelled:hover { background: var(--hit-bg); }
+
+  /* ── RESULTS SCREEN ── */
+  .results-header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+  .results-header .label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .results-header h2 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 32px;
+    font-weight: 600;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 16px;
+    text-align: center;
+  }
+  .stat-card .stat-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .stat-card .stat-name {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .stat-card.hits .stat-val { color: var(--success); }
+  .stat-card.misses .stat-val { color: var(--danger); }
+  .stat-card.fa .stat-val { color: var(--accent2); }
+  .stat-card.accuracy .stat-val { color: var(--accent); }
+  .stat-card.time .stat-val { color: var(--text); }
+
+  .results-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .btn-secondary {
+    flex: 1;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .review-section {
+    margin-top: 28px;
+  }
+  .review-section h3 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  #review-grid {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .digit-cell.missed {
+    background: var(--miss-bg);
+    color: #feb2b2;
+    font-weight: 700;
+    border-color: var(--danger);
+  }
+  .digit-cell.false-alarm {
+    background: var(--fa-bg);
+    color: #fbd38d;
+    text-decoration: line-through;
+    border-color: var(--accent2);
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ SETUP SCREEN ═══════════════════════════ -->
+<div class="screen active" id="screen-setup">
+  <div class="setup-header">
+    <div class="label">SHALEVLAB: DIGIT CANCELLATION</div>
+    <h1>Digit Cancellation<br>Task</h1>
+    <p>A validated measure of sustained attention and processing speed. Configure the task parameters below before starting.</p>
+  </div>
+
+  <div class="config-grid">
+    <div class="config-card">
+      <label>Participant ID</label>
+      <input type="text" id="participant-id" placeholder="e.g. P001" />
+    </div>
+    <div class="config-card">
+      <label>Time Limit (seconds)</label>
+      <input type="number" id="time-limit" value="90" min="10" max="600" />
+    </div>
+    <div class="config-card full">
+      <label>Target Digits <span id="target-hint" class="target-count-hint">— select 1 or 2</span></label>
+      <div class="digit-selector" id="digit-selector"></div>
+    </div>
+    <div class="config-card full">
+      <label>Grid Size (total digits)</label>
+      <input type="number" id="grid-size" value="200" min="50" max="500" />
+    </div>
+    <div class="config-card full">
+      <label>Target Proportion &nbsp;<span id="target-pct-val" class="slider-val">30%</span></label>
+      <div class="slider-row">
+        <input type="range" id="target-proportion" min="5" max="70" value="30" step="5" oninput="document.getElementById('target-pct-val').textContent=this.value+'%'" />
+      </div>
+    </div>
+    <div class="config-card full">
+      <label>Digit Font Size</label>
+      <div class="option-group" id="fontsize-group">
+        <button class="option-btn" data-fs="font-small" onclick="selectOption('fontsize-group',this)">
+          <span class="opt-icon">A</span><span class="opt-label">Small · Hard</span>
+        </button>
+        <button class="option-btn selected" data-fs="font-medium" onclick="selectOption('fontsize-group',this)">
+          <span class="opt-icon" style="font-size:22px">A</span><span class="opt-label">Medium · Default</span>
+        </button>
+        <button class="option-btn" data-fs="font-large" onclick="selectOption('fontsize-group',this)">
+          <span class="opt-icon" style="font-size:28px">A</span><span class="opt-label">Large · Easy</span>
+        </button>
+      </div>
+    </div>
+    <div class="config-card full">
+      <label>Digit Colour</label>
+      <div class="option-group" id="colour-group">
+        <button class="option-btn selected" data-colour="single" onclick="selectOption('colour-group',this)">
+          <span class="opt-icon">◼</span><span class="opt-label">Single Colour</span>
+        </button>
+        <button class="option-btn" data-colour="random" onclick="selectOption('colour-group',this)">
+          <span class="opt-icon" style="background:linear-gradient(135deg,#f87171,#34d399,#60a5fa,#fbbf24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:block">◼</span>
+          <span class="opt-label">Random Colours</span>
+        </button>
+      </div>
+    </div>
+    <div class="config-card full">
+      <label>Show Target Reminder During Task</label>
+      <div class="option-group" id="feedback-group">
+        <button class="option-btn selected" data-feedback="show" onclick="selectOption('feedback-group',this)">
+          <span class="opt-icon">👁</span><span class="opt-label">Visible</span>
+        </button>
+        <button class="option-btn" data-feedback="hide" onclick="selectOption('feedback-group',this)">
+          <span class="opt-icon">🚫</span><span class="opt-label">Hidden</span>
+        </button>
+      </div>
+    </div>
+    <div class="config-card full">
+      <label>Cancellation Marking</label>
+      <div class="option-group" id="marking-group">
+        <button class="option-btn selected" data-marking="persist" onclick="selectOption('marking-group',this)">
+          <span class="opt-icon">✓</span><span class="opt-label">Stays Marked</span>
+        </button>
+        <button class="option-btn" data-marking="ghost" onclick="selectOption('marking-group',this)">
+          <span class="opt-icon">👻</span><span class="opt-label">Ghost (2s, then hides)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="instructions-box">
+    <h3>Instructions for Participant</h3>
+    <ol>
+      <li>You will see a grid of random digits.</li>
+      <li>Your goal is to <span>click every digit that matches the target(s)</span> shown at the top.</li>
+      <li>Work as <span>quickly and accurately</span> as possible.</li>
+      <li>The task will end automatically when the timer runs out.</li>
+    </ol>
+  </div>
+
+  <button class="btn-primary" id="btn-start" disabled>▶ &nbsp; Start Task</button>
+</div>
+
+<!-- ═══════════════════════════ READY SCREEN ══════════════════════════ -->
+<div class="screen" id="screen-ready">
+  <div class="ready-screen-inner">
+    <div class="label">Get Ready</div>
+    <h2>Your target<span id="ready-plural"></span> for this session:</h2>
+    <div class="target-showcase" id="ready-target-showcase"></div>
+    <div class="ready-instructions" id="ready-instructions"></div>
+    <button class="btn-primary" id="btn-begin">▶ &nbsp; Begin Task</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ TASK SCREEN ════════════════════════════ -->
+<div class="screen" id="screen-task">
+  <div class="task-header">
+    <div class="task-header-left">
+      <button class="btn-exit" id="btn-exit">✕ Exit</button>
+      <button class="btn-done" id="btn-done">✓ Done</button>
+      <div class="targets-display" id="targets-display">
+        <span class="tl">Targets:</span>
+        <div id="target-badges"></div>
+      </div>
+    </div>
+    <div class="timer-block">
+      <div class="timer-label">Time Remaining</div>
+      <div id="timer-display">--</div>
+    </div>
+  </div>
+  <div class="progress-bar-wrap">
+    <div id="progress-bar" style="width:100%"></div>
+  </div>
+  <div id="digit-grid"></div>
+</div>
+
+<!-- ═══════════════════════════ RESULTS SCREEN ════════════════════════ -->
+<div class="screen" id="screen-results">
+  <div class="results-header">
+    <div class="label">Task Complete</div>
+    <h2>Results Summary</h2>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card hits">
+      <div class="stat-val" id="res-hits">—</div>
+      <div class="stat-name">Hits</div>
+    </div>
+    <div class="stat-card misses">
+      <div class="stat-val" id="res-misses">—</div>
+      <div class="stat-name">Misses</div>
+    </div>
+    <div class="stat-card fa">
+      <div class="stat-val" id="res-fa">—</div>
+      <div class="stat-name">False Alarms</div>
+    </div>
+    <div class="stat-card accuracy">
+      <div class="stat-val" id="res-accuracy">—</div>
+      <div class="stat-name">Accuracy</div>
+    </div>
+    <div class="stat-card time">
+      <div class="stat-val" id="res-time">—</div>
+      <div class="stat-name">Time Used</div>
+    </div>
+  </div>
+
+  <div class="results-actions">
+    <button class="btn-secondary" id="btn-download">⬇ Download CSV</button>
+    <button class="btn-secondary" id="btn-restart">↺ New Session</button>
+  </div>
+
+  <div class="review-section">
+    <h3>Grid Review &nbsp;·&nbsp; <span style="color:var(--success)">■ hit</span> &nbsp;<span style="color:var(--danger)">■ missed target</span> &nbsp;<span style="color:var(--accent2)">■ false alarm</span></h3>
+    <div id="review-grid"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════ STATE ═══════════════════════
+const state = {
+  targets: new Set(),
+  gridDigits: [],
+  digitColors: [],
+  clicks: [],
+  taskStartTime: null,
+  taskEndTime: null,
+  timerInterval: null,
+  timeLimitSec: 90,
+  participantId: '',
+  targetProportion: 0.30,
+  fontSizeClass: 'font-medium',
+  colourMode: 'single',
+  showFeedback: true,
+  ghostCancel: false,    // if true: marks cancel for 2s then reverts
+  cancelledIndices: new Set(), // tracks truly-cancelled cells in ghost mode
+  gridCols: 0,
+};
+
+// ═══════════════════════ HELPERS (option group) ═══════════
+function selectOption(groupId, btn) {
+  document.querySelectorAll(`#${groupId} .option-btn`).forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+// Generates a vivid colour with sufficient luminance contrast against dark bg (#0f1117)
+function randomVisibleColor() {
+  // Use HSL: hue random, saturation high, lightness 55–80% so it pops on dark bg
+  const h = Math.floor(Math.random() * 360);
+  const s = 70 + Math.floor(Math.random() * 25); // 70–95%
+  const l = 55 + Math.floor(Math.random() * 25); // 55–80%
+  return `hsl(${h},${s}%,${l}%)`;
+}
+
+// ═══════════════════════ SETUP ═══════════════════════
+const digitSelector = document.getElementById('digit-selector');
+for (let d = 0; d <= 9; d++) {
+  const btn = document.createElement('button');
+  btn.className = 'digit-btn';
+  btn.textContent = d;
+  btn.dataset.digit = d;
+  btn.addEventListener('click', () => toggleTarget(d, btn));
+  digitSelector.appendChild(btn);
+}
+
+function toggleTarget(d, btn) {
+  if (state.targets.has(d)) {
+    state.targets.delete(d);
+    btn.classList.remove('selected');
+  } else {
+    if (state.targets.size >= 2) return; // max 2
+    state.targets.add(d);
+    btn.classList.add('selected');
+  }
+  updateStartBtn();
+  document.getElementById('target-hint').textContent =
+    state.targets.size === 0 ? '— select 1 or 2' :
+    state.targets.size === 1 ? `— 1 selected` : '— 2 selected (max)';
+}
+
+function updateStartBtn() {
+  document.getElementById('btn-start').disabled = state.targets.size === 0;
+}
+
+document.getElementById('btn-start').addEventListener('click', prepareTask);
+document.getElementById('btn-begin').addEventListener('click', launchTask);
+
+// Exit button — discard and return to config
+document.getElementById('btn-exit').addEventListener('click', () => {
+  clearInterval(state.timerInterval);
+  state.taskEndTime = Date.now();
+  showResults('exit');
+});
+
+// Done button — participant signals they have finished
+document.getElementById('btn-done').addEventListener('click', () => {
+  clearInterval(state.timerInterval);
+  state.taskEndTime = Date.now();
+  showResults('done');
+});
+
+// ═══════════════════════ TASK ════════════════════════
+
+// Step 1: Read config, build grid, show ready screen
+function prepareTask() {
+  state.participantId = document.getElementById('participant-id').value.trim() || 'unknown';
+  state.timeLimitSec = parseInt(document.getElementById('time-limit').value) || 90;
+  const gridSize = Math.max(50, Math.min(500, parseInt(document.getElementById('grid-size').value) || 200));
+  state.targetProportion = (parseInt(document.getElementById('target-proportion').value) || 30) / 100;
+
+  const fsBtn = document.querySelector('#fontsize-group .option-btn.selected');
+  state.fontSizeClass = fsBtn ? fsBtn.dataset.fs : 'font-medium';
+
+  const colBtn = document.querySelector('#colour-group .option-btn.selected');
+  state.colourMode = colBtn ? colBtn.dataset.colour : 'single';
+
+  const fbBtn = document.querySelector('#feedback-group .option-btn.selected');
+  state.showFeedback = fbBtn ? fbBtn.dataset.feedback === 'show' : true;
+
+  const mkBtn = document.querySelector('#marking-group .option-btn.selected');
+  state.ghostCancel = mkBtn ? mkBtn.dataset.marking === 'ghost' : false;
+
+  // Build grid
+  state.gridDigits = [];
+  state.digitColors = [];
+  state.clicks = [];
+  state.cancelledIndices = new Set();
+  const targetsArr = [...state.targets];
+  for (let i = 0; i < gridSize; i++) {
+    let val;
+    if (Math.random() < state.targetProportion && targetsArr.length > 0) {
+      val = targetsArr[Math.floor(Math.random() * targetsArr.length)];
+    } else {
+      do { val = Math.floor(Math.random() * 10); } while (targetsArr.includes(val));
+    }
+    state.gridDigits.push(val);
+    state.digitColors.push(state.colourMode === 'random' ? randomVisibleColor() : null);
+  }
+
+  // Populate ready screen
+  const plural = targetsArr.length > 1;
+  document.getElementById('ready-plural').textContent = plural ? 's' : '';
+  const showcase = document.getElementById('ready-target-showcase');
+  showcase.innerHTML = '';
+  for (const t of targetsArr) {
+    const card = document.createElement('div');
+    card.className = 'target-showcase-card';
+    card.innerHTML = `<div class="target-showcase-digit">${t}</div><div class="target-showcase-label">Target digit</div>`;
+    showcase.appendChild(card);
+  }
+
+  // Build instruction text reflecting active modes
+  const ghostNote = state.ghostCancel
+    ? ' When you click a target, it will briefly flash and then <strong>return to normal</strong> — you must remember what you have already cancelled.'
+    : ' Cancelled digits will remain visually marked.';
+  const feedbackNote = state.showFeedback
+    ? ` The target${plural ? 's' : ''} will remain visible at the top of the screen during the task.`
+    : ` The target reminder will <strong>not</strong> be shown during the task — keep ${plural ? 'them' : 'it'} in mind.`;
+  document.getElementById('ready-instructions').innerHTML =
+    `Find and click every <strong>${targetsArr.join(' and ')}</strong> in the grid as quickly and accurately as possible.`
+    + ghostNote + feedbackNote
+    + ` You have <strong>${state.timeLimitSec} seconds</strong>. Press Begin when you are ready.`;
+
+  showScreen('screen-ready');
+}
+
+// Step 2: Render grid and start timer
+function launchTask() {
+  const targetsArr = [...state.targets];
+
+  // Render target badges (visibility depends on showFeedback)
+  const badgesEl = document.getElementById('target-badges');
+  badgesEl.innerHTML = '';
+  badgesEl.style.display = 'flex'; badgesEl.style.gap = '6px';
+  const targetsDisplay = document.getElementById('targets-display');
+  targetsDisplay.style.visibility = state.showFeedback ? 'visible' : 'hidden';
+  for (const t of targetsArr) {
+    const b = document.createElement('div');
+    b.className = 'target-badge';
+    b.textContent = t;
+    badgesEl.appendChild(b);
+  }
+
+  // Render grid
+  const grid = document.getElementById('digit-grid');
+  grid.innerHTML = '';
+  grid.className = grid.className.replace(/font-\w+/g, '').trim();
+  if (state.fontSizeClass !== 'font-medium') grid.classList.add(state.fontSizeClass);
+
+  state.gridDigits.forEach((val, idx) => {
+    const cell = document.createElement('div');
+    cell.className = 'digit-cell';
+    cell.textContent = val;
+    cell.dataset.idx = idx;
+    if (state.digitColors[idx]) cell.style.color = state.digitColors[idx];
+    cell.addEventListener('click', () => handleCellClick(idx, val, cell));
+    grid.appendChild(cell);
+  });
+
+  showScreen('screen-task');
+  state.taskStartTime = Date.now();
+
+  // Compute grid column count from rendered layout (after paint)
+  requestAnimationFrame(() => {
+    const cells = grid.querySelectorAll('.digit-cell');
+    if (cells.length >= 2) {
+      const firstTop = cells[0].getBoundingClientRect().top;
+      let cols = 0;
+      for (const c of cells) {
+        if (c.getBoundingClientRect().top !== firstTop) break;
+        cols++;
+      }
+      state.gridCols = cols || 1;
+    } else {
+      state.gridCols = 1;
+    }
+  });
+
+  startTimer();
+}
+
+function handleCellClick(idx, val, cell) {
+  // In ghost mode, use cancelledIndices to block re-clicks; in persist mode, use CSS class
+  if (state.ghostCancel) {
+    if (state.cancelledIndices.has(idx)) return;
+  } else {
+    if (cell.classList.contains('cancelled')) return;
+  }
+
+  const isTarget = state.targets.has(val);
+  const nowSec = (Date.now() - state.taskStartTime) / 1000;
+  const prevTs = state.clicks.length > 0 ? parseFloat(state.clicks[state.clicks.length - 1].timestamp_sec) : null;
+  const ici = prevTs !== null ? (nowSec - prevTs).toFixed(3) : '';
+  const row = state.gridCols > 0 ? Math.floor(idx / state.gridCols) + 1 : '';
+  const col = state.gridCols > 0 ? (idx % state.gridCols) + 1 : '';
+
+  state.clicks.push({
+    click_number: state.clicks.length + 1,
+    grid_index: idx,
+    row, col,
+    digit: val,
+    is_target: isTarget,
+    timestamp_sec: nowSec.toFixed(3),
+    inter_click_interval_sec: ici,
+  });
+
+  state.cancelledIndices.add(idx);
+
+  if (state.ghostCancel) {
+    // Flash the cancel style for 2 seconds, then revert visually
+    // (but the click is permanently recorded and the cell cannot be clicked again)
+    cell.classList.add('ghost-cancel');
+    setTimeout(() => {
+      cell.classList.remove('ghost-cancel');
+      // Restore original colour if applicable
+      if (state.digitColors[idx]) cell.style.color = state.digitColors[idx];
+    }, 2000);
+  } else {
+    cell.classList.add('cancelled');
+  }
+}
+
+function startTimer() {
+  const timerEl = document.getElementById('timer-display');
+  const bar = document.getElementById('progress-bar');
+  let remaining = state.timeLimitSec;
+
+  timerEl.textContent = fmtTime(remaining);
+  bar.style.width = '100%';
+  bar.style.background = 'var(--accent)';
+
+  state.timerInterval = setInterval(() => {
+    remaining--;
+    timerEl.textContent = fmtTime(remaining);
+    const pct = (remaining / state.timeLimitSec) * 100;
+    bar.style.width = pct + '%';
+
+    if (remaining <= state.timeLimitSec * 0.25) {
+      timerEl.className = 'danger';
+      bar.style.background = 'var(--danger)';
+    } else if (remaining <= state.timeLimitSec * 0.5) {
+      timerEl.className = 'warning';
+      bar.style.background = 'var(--accent2)';
+    }
+
+    if (remaining <= 0) endTask();
+  }, 1000);
+}
+
+function fmtTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return m > 0 ? `${m}:${String(sec).padStart(2,'0')}` : `${sec}s`;
+}
+
+function endTask() {
+  clearInterval(state.timerInterval);
+  state.taskEndTime = Date.now();
+  showResults('timeout');
+}
+
+// ═══════════════════════ RESULTS ═════════════════════
+// termination: 'timeout' | 'done' | 'exit'
+function showResults(termination = 'timeout') {
+  const allTargetIndices = new Set(
+    state.gridDigits.map((v,i) => state.targets.has(v) ? i : -1).filter(i => i >= 0)
+  );
+  const clickedIndices = new Set(state.clicks.map(c => c.grid_index));
+
+  const hits = state.clicks.filter(c => c.is_target).length;
+  const falseAlarms = state.clicks.filter(c => !c.is_target).length;
+  const totalTargets = allTargetIndices.size;
+  const misses = totalTargets - hits;
+  const accuracy = totalTargets > 0 ? ((hits / totalTargets) * 100).toFixed(1) : '0.0';
+  const timeUsed = ((state.taskEndTime - state.taskStartTime) / 1000).toFixed(1);
+
+  const labelText = termination === 'done' ? 'Participant Finished'
+    : termination === 'exit' ? 'Session Ended Early'
+    : 'Task Complete';
+  document.querySelector('#screen-results .results-header .label').textContent = labelText;
+
+  document.getElementById('res-hits').textContent = hits;
+  document.getElementById('res-misses').textContent = misses;
+  document.getElementById('res-fa').textContent = falseAlarms;
+  document.getElementById('res-accuracy').textContent = accuracy + '%';
+  document.getElementById('res-time').textContent = timeUsed + 's';
+
+  // Review grid
+  const reviewGrid = document.getElementById('review-grid');
+  reviewGrid.innerHTML = '';
+  reviewGrid.className = reviewGrid.className.replace(/font-\w+/g, '').trim();
+  if (state.fontSizeClass !== 'font-medium') reviewGrid.classList.add(state.fontSizeClass);
+
+  state.gridDigits.forEach((val, idx) => {
+    const cell = document.createElement('div');
+    cell.className = 'digit-cell';
+    cell.textContent = val;
+    const isTarget = state.targets.has(val);
+    const wasClicked = clickedIndices.has(idx);
+    if (isTarget && wasClicked) cell.classList.add('cancelled');
+    else if (isTarget && !wasClicked) cell.classList.add('missed');
+    else if (!isTarget && wasClicked) cell.classList.add('false-alarm');
+    else if (state.digitColors[idx]) cell.style.color = state.digitColors[idx];
+    reviewGrid.appendChild(cell);
+  });
+
+  state._results = { hits, misses, falseAlarms, accuracy, timeUsed, totalTargets, termination };
+  showScreen('screen-results');
+}
+
+document.getElementById('btn-download').addEventListener('click', downloadCSV);
+document.getElementById('btn-restart').addEventListener('click', () => {
+  clearInterval(state.timerInterval);
+  state.clicks = [];
+  state.cancelledIndices = new Set();
+  state.targets.clear();
+  document.querySelectorAll('.digit-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('target-hint').textContent = '— select 1 or 2';
+  showScreen('screen-setup');
+});
+
+function downloadCSV() {
+  const r = state._results;
+  const targetsStr = [...state.targets].join('+');
+  const cols = state.gridCols || '?';
+
+  // ── Section 1: Session summary ──
+  const summaryHeader = ['participant_id','targets','time_limit_sec','time_used_sec',
+    'target_proportion_pct','font_size','colour_mode','show_feedback','ghost_cancel',
+    'grid_columns','total_targets_in_grid','hits','misses','false_alarms','accuracy_pct','termination'];
+  const summaryRow = [
+    state.participantId, targetsStr, state.timeLimitSec, r.timeUsed,
+    Math.round(state.targetProportion * 100),
+    state.fontSizeClass, state.colourMode, state.showFeedback ? 1 : 0,
+    state.ghostCancel ? 1 : 0,
+    cols, r.totalTargets, r.hits, r.misses, r.falseAlarms, r.accuracy, r.termination
+  ];
+
+  // ── Section 2: Click-by-click log ──
+  const clickHeader = ['click_number','grid_index','row','col','digit',
+    'is_target','timestamp_sec','inter_click_interval_sec'];
+  const clickRows = state.clicks.map(c => [
+    c.click_number, c.grid_index, c.row, c.col, c.digit,
+    c.is_target ? 1 : 0, c.timestamp_sec, c.inter_click_interval_sec
+  ]);
+
+  // ── Section 3: Missed targets ──
+  const clickedSet = new Set(state.clicks.map(c => c.grid_index));
+  const missedRows = [];
+  state.gridDigits.forEach((val, idx) => {
+    if (state.targets.has(val) && !clickedSet.has(idx)) {
+      const row = state.gridCols > 0 ? Math.floor(idx / state.gridCols) + 1 : '';
+      const col = state.gridCols > 0 ? (idx % state.gridCols) + 1 : '';
+      missedRows.push([idx, row, col, val]);
+    }
+  });
+
+  const lines = [
+    '# SECTION 1: SESSION SUMMARY',
+    summaryHeader.join(','),
+    summaryRow.join(','),
+    '',
+    '# SECTION 2: CLICK LOG (chronological)',
+    clickHeader.join(','),
+    ...clickRows.map(r => r.join(',')),
+    '',
+    '# SECTION 3: MISSED TARGETS',
+    ['grid_index','row','col','digit'].join(','),
+    ...missedRows.map(r => r.join(','))
+  ];
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `DCT_${state.participantId}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// ═══════════════════════ HELPERS ════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+</script>
+</body>
+</html>
